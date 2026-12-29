@@ -59,6 +59,12 @@ details.ct[open] summary i{transform:rotate(45deg)}
 .empty{color:var(--mut);text-align:center;padding:22px 10px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:9;background:var(--bk);color:#fff;border-radius:14px;padding:14px 16px;text-align:center;font-weight:600}
 .seg{display:flex;gap:8px;margin:0 0 12px;overflow:auto}.seg button{min-height:40px;border-radius:999px;font-size:14px;white-space:nowrap}.seg button[aria-pressed=true]{background:var(--bk);color:var(--gd);border-color:var(--bk)}
+nav button svg{box-sizing:content-box;padding:3px 12px;border-radius:999px;transition:background .2s}nav button[aria-pressed=true] svg{background:rgba(212,175,55,.2)}
+.card,.tile,details.ct{border-radius:20px}.tile{border:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}.tile b{font-size:26px;font-weight:800;letter-spacing:-.01em}
+button,.btn{border-radius:999px}.seg button{border-radius:999px}
+.hero{background:var(--bk);color:#fff;margin:-16px -16px 0;padding:18px 18px 46px}.hero small{color:#9CA3AF;font-size:13px}.hero h2{color:#fff;margin:2px 0 0;font-size:24px}.hero h2 span{color:var(--gd)}
+.metac{margin:-34px 0 14px;background:linear-gradient(135deg,#1C1C1C,#2E2E2E);border-radius:22px;padding:16px;color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.2)}.metac .tag{color:var(--gd)}.metac .nm{color:#fff;font-size:28px;font-weight:800}.metac .mt{color:#C9C9C9}.metac .bar{background:#3A3A3A}
+.metac button,.metac .lk{color:var(--gd)}.metac .tile{background:rgba(255,255,255,.08);color:#fff;box-shadow:none}.metac .tile small{color:#BDBDBD}.metac .tile b{font-size:22px}
 main>*{animation:sobe .22s ease-out}@keyframes sobe{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}.dot.v{background:#10B981}.dot.a{background:#F59E0B}.dot.r{background:#DC2626}
 .fun{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.fun div{background:#F6F7F9;border-radius:12px;padding:10px 6px;text-align:center}.fun b{display:block;font-size:22px}.fun small{font-size:11.5px;color:var(--mut)}
@@ -74,11 +80,12 @@ main>*{animation:sobe .22s ease-out}@keyframes sobe{from{opacity:0;transform:tra
 <main id="app"></main>
 <div class="toast" id="toast" hidden></div>
 <nav id="nav">
+  <button data-tab="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg>Início</button>
   <button data-tab="cot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Cotações</button>
   <button data-tab="msg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/></svg>Mensagens</button>
   <button data-tab="cli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Clientes</button>
   <button data-tab="car"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5c3-1 5-1 8 1 3-2 5-2 8-1v14c-3-1-5-1-8 1-3-2-5-2-8-1z"/><path d="M12 6v14"/></svg>Cartilhas</button>
-  <button data-tab="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Números</button>
+
 </nav>
 <script>
 (function(){
@@ -101,7 +108,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let base,cots,cfg,posMes,diario,kmDia;
 function carrega(){base=ld(KEY+"-base",{});cots=ld(KEY+"-cots",[]);cfg=ld(KEY+"-cfg",{});posMes=ld(KEY+"-posmes",{});diario=ld(KEY+"-diario",{});kmDia=ld(KEY+"-km",{km:0})}
 carrega();
-let tab=ld(KEY+"-apos-tab","cot"),q="",msgF="sug",resp={};
+let tab=ld(KEY+"-apos-tab","num"),q="",msgF="sug",resp={};
 const B=c=>base[c];
 const DAY=()=>new Date().toDateString();
 const hojeK=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -110,7 +117,7 @@ const curto=s=>String(s||"").split(/\s+/).slice(0,3).join(" ");
 const normN=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const R$=v=>"R$ "+(v||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const f1=v=>(v||0).toFixed(1).replace(".",",");
-const kR=v=>v>=1000?"R$ "+(v/1000).toFixed(v>=10000?0:1).replace(".",",")+" mil":R$(v);
+const kR=v=>v>=1000?"R$ "+(v/1000).toFixed(v>=100000?0:1).replace(".",",").replace(",0","")+" mil":R$(v);
 const toast=t=>{const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)};
 const vend=()=>cfg.vend||"Deyvson";
 const pnome=b=>b&&b.comp?b.comp.split(" ")[0]:"";
@@ -291,8 +298,8 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
   const M=Object.entries(mot).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=M.length?M[0][1]:1;
   const cnt=s=>hj.filter(x=>x.h.s===s).length;
   const meta=+cfg.metaMes||0,dU=diasUteisRestantes(),faltaM=Math.max(0,meta-pvM),pctM=meta?Math.min(100,Math.round(pvM/meta*100)):0,db=diasBk();
-  const metaBox=meta?`<div class="card"><div class="tag gd">Meta do mês</div><div class="nm">${R$(pvM)} de ${R$(meta)} · ${pctM}%</div><div class="bar"><i style="width:${pctM}%"></i></div>
-    <div class="tiles" style="margin-top:10px"><div class="tile"><b>${faltaM?R$(faltaM):"Batida"}</b><small>${faltaM?"faltam":"parabéns"}</small></div><div class="tile"><b>${faltaM&&dU?R$(faltaM/dU):"—"}</b><small>por dia · ${dU} dias úteis</small></div></div>
+  const metaBox=meta?`<div class="card"><div class="tag gd">Meta do mês</div><div class="nm">${kR(pvM)}</div><div class="mt" style="margin:-2px 0 2px">de ${kR(meta)} · ${pctM}%</div><div class="bar"><i style="width:${pctM}%"></i></div>
+    <div class="tiles" style="margin-top:10px"><div class="tile"><b>${faltaM?kR(faltaM):"Batida"}</b><small>${faltaM?"faltam":"parabéns"}</small></div><div class="tile"><b>${faltaM&&dU?kR(faltaM/dU):"—"}</b><small>por dia · ${dU} dias úteis</small></div></div>
     <p class="mt" style="margin:8px 0 0;font-size:12.5px">Conta os pedidos que você fala no "Falar como foi" do Apus.</p><button class="lk" data-meta="1">Mudar a meta</button></div>`
     :`<div class="card"><div class="tag gd">Meta do mês</div><p class="mt" style="margin:6px 0 8px">Coloque sua meta uma vez e veja quanto precisa vender por dia pra bater.</p><button class="pri big" data-meta="1">Colocar minha meta</button></div>`;
   const bkBox=`<div class="card"${db===null||db>=7?' style="border:1.5px solid #D4AF37"':""}><div class="tag ${db===null||db>=7?"red":""}">Backup${db===null?" · nunca feito":db>=7?" · há "+db+" dias":db===0?" · feito hoje":" · há "+db+" dia"+(db>1?"s":"")}</div><p class="mt" style="margin:6px 0">Guarda clientes, histórico, fotos, cotações e anotações dos dois apps num arquivo. Salve no Google Drive ou mande pra você no WhatsApp.</p>
@@ -302,8 +309,12 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
     <p class="mt" style="margin:10px 0 4px">Esta semana × semana passada</p><div class="mot"><span>Visitas</span><b>${w0.vis} · ${w1.vis} <small style="color:${w0.vis>=w1.vis?"#047857":"#B91C1C"}">${fx(dif(w0.vis,w1.vis))}</small></b></div><div class="mot"><span>Compraram</span><b>${w0.pos} · ${w1.pos} <small style="color:${w0.pos>=w1.pos?"#047857":"#B91C1C"}">${fx(dif(w0.pos,w1.pos))}</small></b></div>${w0.pv||w1.pv?`<div class="mot"><span>Pedidos</span><b>${kR(w0.pv)} · ${kR(w1.pv)}</b></div>`:""}</div>`;
   const ntBox=`<div class="card"><div class="tag gd">Avisos no celular</div>${cfg.ntOn?`<p class="mt" style="margin:6px 0">Ligados. Você recebe aviso de cotação vencendo (3h e 1h antes), dos lembretes do dia e do backup, mesmo com o app fechado.</p><div class="g2"><a class="btn" href="https://ntfy.sh/${ntTopic()}" target="_blank" rel="noopener">Ver no ntfy</a><button data-nt="0">Desligar</button></div>`
     :`<p class="mt" style="margin:6px 0">Receba avisos mesmo com o app fechado: cotação vencendo, lembretes do dia e backup. Usa o app gratuito ntfy.</p><ol class="mt" style="margin:4px 0 8px;padding-left:20px"><li>Instale o app <b>ntfy</b> na Play Store.</li><li>Toque em <b>Ativar avisos</b> aqui e depois em <b>Inscrever</b> no ntfy.</li></ol><button class="pri big" data-nt="1">Ativar avisos</button>`}</div>`;
-  return`<h2>Números</h2><p class="sub">Tudo calculado com o que você marca no Apus.</p>${metaBox}${seqBox}
-  <p class="tag gd">Hoje</p><div class="tiles" style="margin:6px 0 14px"><div class="tile"><b>${hj.length}</b><small>visitas</small></div><div class="tile"><b>${cnt("pos")}</b><small>compraram</small></div><div class="tile"><b>${f1(kmH)} km</b><small>rodados</small></div><div class="tile"><b>${R$(kmH/kml*gas)}</b><small>gasolina · ${f1(kmH/kml)} L</small></div></div>
+  const hh=new Date().getHours(),sauda=hh<12?"Bom dia":hh<18?"Boa tarde":"Boa noite",dataH=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  const chamar=carteira().map(b=>({b,s:saude(b)})).filter(x=>x.s&&x.s.c!=="v").sort((a,b)=>b.s.peso-a.s.peso).slice(0,3);
+  const prox=`<div class="card"><div class="tag">Pra chamar agora</div>${chamar.map(({b,s})=>`<div class="row"><span class="dot ${s.c}"></span><div class="tx"><b>${esc(b.nome)}</b><span>${s.txt} · ${s.d?"há "+s.d+" dias":""}</span></div><button class="pri" data-zrec="${b.cod}">Chamar</button></div>`).join("")||`<div class="empty">Ninguém atrasado. Boa!</div>`}${chamar.length?`<button class="lk" data-gotab="cli">Ver todos os clientes</button>`:""}</div>`;
+  return`<div class="hero"><small>${dataH.charAt(0).toUpperCase()+dataH.slice(1)}</small><h2>${sauda}, <span>${esc(vend())}</span></h2></div>${metaBox.replace('<div class="card"><div class="tag gd">Meta do mês</div>','<div class="metac"><div class="tag">Meta do mês</div>')}
+  ${prox}${seqBox}
+  <p class="tag gd" style="margin-top:6px">Hoje</p><div class="tiles" style="margin:6px 0 14px"><div class="tile"><b>${hj.length}</b><small>visitas</small></div><div class="tile"><b>${cnt("pos")}</b><small>compraram</small></div><div class="tile"><b>${f1(kmH)} km</b><small>rodados</small></div><div class="tile"><b>${R$(kmH/kml*gas)}</b><small>gasolina · ${f1(kmH/kml)} L</small></div></div>
   ${pn?`<div class="card"><div class="tag">Pedidos falados hoje</div><div class="nm">${pn} · ${R$(pv)}</div></div>`:""}
   <div class="card"><div class="tag">Positivação do mês</div><div class="nm">${pos} de ${C.length} clientes · ${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt">Faltam ${C.length-pos} clientes comprarem este mês.</div></div>
   <div class="card"><div class="tag">Últimos 30 dias</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${visM}</b><small>visitas em ${diasM} dias</small></div><div class="tile"><b>${diasM?f1(visM/diasM):"0"}</b><small>visitas por dia</small></div><div class="tile"><b>${Math.round(kmM)} km</b><small>rodados</small></div><div class="tile"><b>${kR(kmM/kml*gas)}</b><small>gasolina</small></div></div>${pnM?`<p class="mt" style="margin:10px 0 0">Pedidos falados no mês: <b>${pnM}</b> · ${R$(pvM)}</p>`:""}</div>
@@ -354,6 +365,7 @@ $("app").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.ouvir){ouvir(+d.ouvir);return}
   if(d.meta){const v=prompt("Sua meta de vendas do mês, em reais (só o número):",cfg.metaMes||"");if(v==null)return;const n=parseFloat(String(v).replace(/\./g,"").replace(",","."));cfg=ld(KEY+"-cfg",{});cfg.metaMes=n>0?n:0;sv(KEY+"-cfg",cfg);render();return}
   if(d.bk){fazBackup();return}
+  if(d.gotab){tab=d.gotab;sv(KEY+"-apos-tab",tab);render();scrollTo(0,0);return}
   if(d.clif){cliF=d.clif;render();return}
   if(d.zrec){const bb=B(d.zrec),s=saude(bb);const t=`${oi(bb)} ${eu()} Faz um tempinho que não fazemos pedido por aqui. Aconteceu alguma coisa que eu possa resolver? Posso te mandar os preços da semana?`;registra(bb.cod,"zap","Recuperar cliente ("+(s?s.txt:"")+")");abreZap(bb,t);return}
   if(d.fav){const F=ld(KEY+"-funil",{}),x=funil().find(y=>y.k===d.fav);if(!x)return;F[d.fav]=Math.min(3,x.e+1);sv(KEY+"-funil",F);try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}render();toast(ETAPAS[F[d.fav]]);return}
