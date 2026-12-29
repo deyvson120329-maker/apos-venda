@@ -150,6 +150,12 @@ async function restaura(f){let J;try{J=JSON.parse(await f.text())}catch(e){retur
   try{const db=await fdbF();await new Promise(ok=>{const tx=db.transaction("f","readwrite");(J.fotos||[]).forEach(x=>{const [h,b64]=x.d.split(",");const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);tx.objectStore("f").put({cod:x.cod,t:x.t,blob:new Blob([u],{type:(h.match(/data:([^;]+)/)||[])[1]||"image/jpeg"})},x.k)});tx.oncomplete=ok;tx.onerror=ok})}catch(e){}
   carrega();render();toast("Backup restaurado. Feche e abra o Apus de novo.")}
 const diasBk=()=>{const t=+localStorage.getItem(KEY+"-bkT")||0;return t?Math.floor((Date.now()-t)/864e5):null};
+// ===== abastecimento =====
+const kmTotal=()=>{let t=0;const hk=hojeK();for(const [k,d] of Object.entries(diario))if(k!==hk)t+=d.km||0;return t+(kmDia&&kmDia.d===DAY()?kmDia.km||0:(diario[hk]||{}).km||0)};
+function registraAbast(v,p){const L=ld(KEY+"-abast",[]),km=kmTotal(),l=v/p,ant=L[L.length-1];let kml=null;cfg=ld(KEY+"-cfg",{});
+  if(ant){const rod=km-ant.km;if(rod>20&&l>2){kml=rod/l;if(kml>=6&&kml<=22)cfg.kml=+((cfg.kml||12)*.4+kml*.6).toFixed(1);else kml=null}}
+  cfg.gas=+p.toFixed(2);L.push({t:Date.now(),v,p,l:+l.toFixed(2),km:+km.toFixed(1),kml:kml?+kml.toFixed(1):null});sv(KEY+"-abast",L.slice(-60));sv(KEY+"-cfg",cfg);return{l,kml}}
+let abAb=false,diaAb=null;
 // ===== meta do mês =====
 const feriadoNac=d=>["01-01","04-21","05-01","09-07","10-12","11-02","11-15","11-20","12-25","07-09","02-02","12-09","12-24","12-31"].includes(String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"));
 const util=d=>d.getDay()>0&&d.getDay()<6&&!feriadoNac(d);
@@ -234,7 +240,7 @@ function ouvir(i){try{speechSynthesis.cancel()}catch(e){}if(falando===i){falando
 function vCar(){return`<h2>Cartilhas</h2><p class="sub">Leia ou ouça antes da visita. Toque pra abrir.</p>${CART.map((x,i)=>`<details class="ct"${falando===i?" open":""}><summary><span>${x.t}<small>${x.s}</small></span><i>+</i></summary><div class="ctb"><button data-ouvir="${i}" class="${falando===i?"":"pri"}" style="width:100%;margin:2px 0 6px">${falando===i?"Parar":"Ouvir esta cartilha"}</button>${x.c}</div></details>`).join("")}`}
 
 // ===== números =====
-function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.length?Math.round(pos/C.length*100):0,kml=cfg.kml||11,gas=cfg.gas||6.37;
+function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.length?Math.round(pos/C.length*100):0,kml=cfg.kml||12,gas=cfg.gas||6.37,gas0=gas;
   const hj=Object.values(base).map(b=>{const h=histDe(b).filter(x=>new Date(x.t).toDateString()===DAY()&&VIS.includes(x.s)).pop();return h?{b,h}:null}).filter(Boolean);
   const kmH=Math.max(kmDia&&kmDia.d===DAY()?kmDia.km||0:0,(diario[hojeK()]||{}).km||0);
   let pv=0,pn=0,pvM=0,pnM=0;const mesI=new Date();mesI.setDate(1);mesI.setHours(0,0,0,0);Object.values(base).forEach(b=>(b.peds||[]).forEach(p=>{if(new Date(p.t).toDateString()===DAY()){pv+=p.v;pn++}if(p.t>=mesI.getTime()){pvM+=p.v;pnM++}}));
@@ -254,6 +260,23 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
   ${pn?`<div class="card"><div class="tag">Pedidos falados hoje</div><div class="nm">${pn} · ${R$(pv)}</div></div>`:""}
   <div class="card"><div class="tag">Positivação do mês</div><div class="nm">${pos} de ${C.length} clientes · ${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt">Faltam ${C.length-pos} clientes comprarem este mês.</div></div>
   <div class="card"><div class="tag">Últimos 30 dias</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${visM}</b><small>visitas em ${diasM} dias</small></div><div class="tile"><b>${diasM?f1(visM/diasM):"0"}</b><small>visitas por dia</small></div><div class="tile"><b>${Math.round(kmM)} km</b><small>rodados</small></div><div class="tile"><b>${kR(kmM/kml*gas)}</b><small>gasolina</small></div></div>${pnM?`<p class="mt" style="margin:10px 0 0">Pedidos falados no mês: <b>${pnM}</b> · ${R$(pvM)}</p>`:""}</div>
+  ${(()=>{const A=ld(KEY+"-abast",[]),u=A[A.length-1],mesA=A.filter(x=>x.t>=mesI.getTime()),gM=mesA.reduce((a,x)=>a+x.v,0);
+    return`<div class="card"><div class="tag gd">Combustível</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${f1(kml)} km/L</b><small>${A.some(x=>x.kml)?"medido nos seus abastecimentos":"média estimada · Celta 1.0"}</small></div><div class="tile"><b>${R$(gM)}</b><small>abastecido no mês</small></div></div>
+    ${u?`<p class="mt" style="margin:8px 0 0">Último: ${new Date(u.t).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})} · ${R$(u.v)} · ${f1(u.l)} L a ${R$(u.p)}${u.kml?" · fez "+f1(u.kml)+" km/L":""}</p>`:""}
+    ${abAb?`<div class="g1"><label class="mt">Quanto pagou (R$)<input id="abV" inputmode="decimal" placeholder="Ex.: 180" style="font:inherit;font-size:18px;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-top:4px"></label><label class="mt">Preço do litro (R$)<input id="abP" inputmode="decimal" value="${String((cfg.gas||6.37).toFixed(2)).replace(".",",")}" style="font:inherit;font-size:18px;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-top:4px"></label><button class="pri big" data-abok="1">Salvar abastecimento</button></div>`
+      :`<button class="pri big" data-abast="1" style="margin-top:10px">Abasteci (tanque cheio)</button>`}
+    <p class="mt" style="margin:8px 0 0;font-size:12.5px">Sempre encha o tanque: com dois abastecimentos seguidos o app calcula o consumo real do seu carro.</p></div>`})()}
+  ${(()=>{const hk=hojeK(),D={...diario};D[hk]={...(D[hk]||{}),vis:hj.length,pos:cnt("pos"),nao:cnt("nao"),km:kmH,hoje:1};
+    const L=Object.entries(D).filter(([k,d])=>d.vis||d.km).sort((a,b)=>b[0]<a[0]?-1:1).slice(0,21);const W=["dom","seg","ter","qua","qui","sex","sáb"];
+    const pedDia=k=>{let v=0,n=0;Object.values(base).forEach(b=>(b.peds||[]).forEach(p=>{const d=new Date(p.t),kk=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(kk===k){v+=p.v;n++}}));return{v,n}};
+    const hr=t=>t?new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
+    return`<div class="card"><div class="tag gd">Dia a dia</div>${L.length?L.map(([k,d])=>{const dt=new Date(k+"T12:00"),p=pedDia(k),gas=(d.km||0)/kml*gas0;const ab=diaAb===k;
+      return`<button data-dia="${k}" style="display:flex;width:100%;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;min-height:56px;background:none;text-align:left"><span><b style="display:block">${d.hoje?"Hoje":W[dt.getDay()]+" "+dt.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</b><span class="mt" style="font-weight:500">${d.vis||0} visitas · ${d.pos||0} compraram${p.n?" · "+R$(p.v):""}</span></span><span style="text-align:right"><b style="display:block">${f1(d.km||0)} km</b><span class="mt" style="font-weight:500">${R$(gas)}</span></span></button>
+      ${ab?`<div style="padding:0 0 12px;font-size:14.5px"><div class="tiles"><div class="tile"><b>${d.nao||0}</b><small>não compraram</small></div><div class="tile"><b>${d.vol||0}</b><small>voltar depois</small></div></div>
+        ${d.ini?`<p class="mt" style="margin:8px 0 0">Primeira visita ${hr(d.ini)} · última ${hr(d.fim)}${d.mins?" · "+d.mins+" min por cliente":""}</p>`:""}
+        ${p.n?`<p class="mt" style="margin:4px 0 0">Pedidos: ${p.n} · ${R$(p.v)}</p>`:""}
+        ${d.mot&&Object.keys(d.mot).length?`<p class="mt" style="margin:4px 0 0">Motivos: ${Object.entries(d.mot).map(([m,v])=>esc(m)+" ("+v+")").join(", ")}</p>`:""}
+        <p class="mt" style="margin:4px 0 0">Gasolina: ${f1((d.km||0)/kml)} L · ${R$(gas)}</p></div>`:""}`}).join(""):`<p class="mt">Os dias aparecem aqui conforme você usa o Apus.</p>`}</div>`})()}
   <div class="card"><div class="tag">Por que não compraram · 30 dias</div>${M.length?M.map(([m,v])=>`<div class="mot"><span>${esc(m)}</span><b>${v}</b></div><div class="bar" style="height:6px;margin:0 0 4px"><i style="width:${v/mx*100}%"></i></div>`).join(""):`<p class="mt">Quando você marcar Não comprou com o motivo, aparece aqui.</p>`}</div>
   <p class="mt" style="font-size:12.5px">Gasolina estimada: ${R$(gas)}/L e ${f1(kml)} km/L.</p>
   <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${bkBox}`}
@@ -283,9 +306,12 @@ $("app").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.ouvir){ouvir(+d.ouvir);return}
   if(d.meta){const v=prompt("Sua meta de vendas do mês, em reais (só o número):",cfg.metaMes||"");if(v==null)return;const n=parseFloat(String(v).replace(/\./g,"").replace(",","."));cfg=ld(KEY+"-cfg",{});cfg.metaMes=n>0?n:0;sv(KEY+"-cfg",cfg);render();return}
   if(d.bk){fazBackup();return}
+  if(d.abast){abAb=true;render();setTimeout(()=>{const e=$("abV");if(e)e.focus()},50);return}
+  if(d.abok){const n=x=>parseFloat(String(x||"").replace(/\./g,"").replace(",","."));const v=n($("abV").value),pr=n($("abP").value);if(!(v>0)||!(pr>0))return toast("Coloque quanto pagou");const r=registraAbast(v,pr);abAb=false;render();toast(`Salvo: ${f1(r.l)} L${r.kml?` · fez ${f1(r.kml)} km/L`:""}`);return}
+  if(d.dia){diaAb=diaAb===d.dia?null:d.dia;render();return}
   if(d.salvanov){cfg=ld(KEY+"-cfg",{});cfg.novid=$("novid").value.trim();sv(KEY+"-cfg",cfg);toast("Texto das ofertas salvo");return}
   if(d.mandanov){const t=$("novid").value.trim();if(!t)return toast("Escreva as ofertas primeiro");compartilha(t);return}
-  if(d.resumo){const C2=carteira(),hj=Object.values(base).map(b=>histDe(b).filter(x=>new Date(x.t).toDateString()===DAY()&&VIS.includes(x.s)).pop()).filter(Boolean),kml=cfg.kml||11,gas=cfg.gas||6.37,kmH=Math.max(kmDia&&kmDia.d===DAY()?kmDia.km||0:0,(diario[hojeK()]||{}).km||0);
+  if(d.resumo){const C2=carteira(),hj=Object.values(base).map(b=>histDe(b).filter(x=>new Date(x.t).toDateString()===DAY()&&VIS.includes(x.s)).pop()).filter(Boolean),kml=cfg.kml||12,gas=cfg.gas||6.37,kmH=Math.max(kmDia&&kmDia.d===DAY()?kmDia.km||0:0,(diario[hojeK()]||{}).km||0);
     compartilha(`Resumo do dia ${new Date().toLocaleDateString("pt-BR")}\nVisitas: ${hj.length} · Compraram: ${hj.filter(h=>h.s==="pos").length} · Fechados: ${hj.filter(h=>h.s==="fch").length}\nKm rodados: ${f1(kmH)} · Gasolina: ${R$(kmH/kml*gas)}\nPositivação do mês: ${C2.filter(b=>posMes[b.cod]).length} de ${C2.length}`);return}
 });
 // gêmeos: o que o Apus muda aparece aqui na hora
