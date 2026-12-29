@@ -205,6 +205,8 @@ function recebe(t){t=String(t||"");
     cots.push({id:Date.now().toString(36),nome:nome||"Cliente",cod:b?b.cod:null,data:dm?dm[1]:new Date().toLocaleDateString("pt-BR"),link,t:Date.now(),st:"pend"});cots=cots.slice(-60);salvaCots();if(b)registra(b.cod,"cot","recebida");toast("Cotação de "+(b?curto(b.nome):nome||"cliente")+" guardada");return true}
   return false}
 function salvaCots(){sv(KEY+"-cots",cots);render();setTimeout(agendaTudo,300)}
+const gcal=t=>{const d=new Date(t);return d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,"0")+String(d.getUTCDate()).padStart(2,"0")+"T"+String(d.getUTCHours()).padStart(2,"0")+String(d.getUTCMinutes()).padStart(2,"0")+"00Z"};
+const agLink=c=>{const b=c.cod&&B(c.cod),ini=Math.max(Date.now()+5*6e4,prazoDe(c)-2*36e5);return"https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent("Responder cotação: "+(b?b.nome:c.nome))+"&dates="+gcal(ini)+"/"+gcal(ini+30*6e4)+"&details="+encodeURIComponent("A cotação vence às "+new Date(prazoDe(c)).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" de "+new Date(prazoDe(c)).toLocaleDateString("pt-BR")+"."+(c.link?"\n"+c.link:""))};
 const msgDev=c=>{const b=c.cod&&B(c.cod);return`Cotação ${b?"do cliente "+b.nome+" (cód "+b.cod+")":""}\nMe passa o preço unitário de cada item, na mesma ordem, um por linha, só assim: 1) R$ 0,00. Se não tiver, escreva "não temos".\n\n`+c.itens.map((x,i)=>`${i+1}) ${x.n}${x.m?" · marca "+x.m:""} · ${x.q} ${x.u}`).join("\n")};
 const msgDevLink=c=>{const b=c.cod&&B(c.cod);return`Recebi uma cotação do cliente ${b?b.nome+" (cód "+b.cod+")":c.nome}, data ${c.data}.\nLink: ${c.link}\nPode me trazer os preços e a disponibilidade dos itens dessa cotação?`};
 const lerResp=c=>{const P={};String(c.resp||"").split(/\n/).forEach(l=>{const m=l.match(/^\s*\*?(\d+)\s*[\)\.\-:–]\s*(.*)$/);if(!m)return;const v=m[2].match(/(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/);P[+m[1]]=/n[aã]o\s*t/i.test(m[2])||!v?"NÃO TEMOS":"R$ "+v[1]+","+((v[2]||"00")+"0").slice(0,2)});return P};
@@ -215,6 +217,7 @@ function vCot(){const P=cots.filter(c=>c.st==="pend").sort((a,b)=>prazoDe(a)-pra
     ${pend?`<div class="g1">${c.link?`<a class="btn pri big" href="${esc(c.link)}" target="_blank" rel="noopener">Abrir cotação</a>`:""}
       ${c.itens?`<button data-dev="${c.id}">Mandar ${c.itens.length} itens pro Devitinho</button><button data-cola="${c.id}">${tem?"Colar outra resposta":"Colar a resposta do Devitinho"}</button>`:`<button data-pag="${c.id}">Colar a página da cotação</button><p class="mt" style="margin:0">No portal: segure em um texto, toque em Selecionar tudo e Copiar.</p><button data-devl="${c.id}">Só mandar o link pro Devitinho</button>`}
       ${tem?`<p class="mt" style="margin:6px 0 0">Preencha no portal nesta ordem:</p><ol class="lst">${c.itens.map((x,i)=>`<li>${esc(x.n)}<b class="${R[i+1]==="NÃO TEMOS"?"nt":""}">${R[i+1]||"—"}</b><small>${esc(x.q+" "+x.u)}</small></li>`).join("")}</ol>`:""}
+      <a class="btn" href="${agLink(c)}" target="_blank" rel="noopener">Lembrete na agenda do celular</a>
       <button data-ok="${c.id}" style="border-color:var(--ok);color:var(--ok)">Respondi</button></div>`:""}</div>`};
   return`<h2>Cotações</h2><p class="sub">${P.length?P.length+" esperando resposta":"Nenhuma cotação pendente"}</p>
   <button class="pri big" data-colamsg="1" style="margin-bottom:14px">Colar mensagem de cotação</button>
@@ -323,7 +326,7 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
         <p class="mt" style="margin:4px 0 0">Gasolina: ${f1((d.km||0)/kml)} L · ${R$(gas)}</p></div>`:""}`}).join(""):`<p class="mt">Os dias aparecem aqui conforme você usa o Apus.</p>`}</div>`})()}
   <div class="card"><div class="tag">Por que não compraram · 30 dias</div>${M.length?M.map(([m,v])=>`<div class="mot"><span>${esc(m)}</span><b>${v}</b></div><div class="bar" style="height:6px;margin:0 0 4px"><i style="width:${v/mx*100}%"></i></div>`).join(""):`<p class="mt">Quando você marcar Não comprou com o motivo, aparece aqui.</p>`}</div>
   <p class="mt" style="font-size:12.5px">Gasolina estimada: ${R$(gas)}/L e ${f1(kml)} km/L.</p>
-  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${ntBox}${bkBox}`}
+  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${cfg.ntOn?ntBox:""}${bkBox}`}
 
 // ===== render =====
 function render(){for(const b of $("nav").querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset.tab===tab);
