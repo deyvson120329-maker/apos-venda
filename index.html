@@ -168,9 +168,20 @@ async function restaura(f){let J;try{J=JSON.parse(await f.text())}catch(e){retur
   carrega();render();toast("Backup restaurado. Feche e abra o Apus de novo.")}
 const diasBk=()=>{const t=+localStorage.getItem(KEY+"-bkT")||0;return t?Math.floor((Date.now()-t)/864e5):null};
 // ===== abastecimento =====
+// ===== clima: ar-condicionado aumenta o consumo nos dias quentes =====
+let clima=ld(KEY+"-clima",{});
+const fatorT=t=>t==null?null:t>=32?1.2:t>=28?1.15:t>=24?1.08:1.04;
+const fatorAr=k=>{const c=clima[k];const f=fatorT(c&&c.t);if(f)return c.c>=51&&f<1.06?1.06:f;const m=+String(k).slice(5,7);return [12,1,2,3].includes(m)?1.12:[4,10,11].includes(m)?1.08:1.04};
+const fatorMed=ks=>ks.length?ks.reduce((a,k)=>a+fatorAr(k),0)/ks.length:fatorAr(hojeK());
+async function puxaClima(){try{if(localStorage.getItem(KEY+"-climaT")===hojeK()&&clima[hojeK()])return;
+  const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=-23.09&longitude=-47.22&daily=temperature_2m_max,weather_code&timezone=America%2FSao_Paulo&past_days=31&forecast_days=1");if(!r.ok)return;
+  const j=await r.json(),d=j.daily||{};(d.time||[]).forEach((k,i)=>{if(d.temperature_2m_max[i]!=null)clima[k]={t:Math.round(d.temperature_2m_max[i]),c:d.weather_code[i]}});
+  const ks=Object.keys(clima).sort().slice(-90),n={};ks.forEach(k=>n[k]=clima[k]);clima=n;sv(KEY+"-clima",clima);localStorage.setItem(KEY+"-climaT",hojeK())}catch(e){}}
+setTimeout(puxaClima,4000);
+
 const kmTotal=()=>{let t=0;const hk=hojeK();for(const [k,d] of Object.entries(diario))if(k!==hk)t+=d.km||0;return t+(kmDia&&kmDia.d===DAY()?kmDia.km||0:(diario[hk]||{}).km||0)};
 function registraAbast(v,p){const L=ld(KEY+"-abast",[]),km=kmTotal(),l=v/p,ant=L[L.length-1];let kml=null;cfg=ld(KEY+"-cfg",{});const cb=nomeC(),E=ehE();
-  if(ant&&(ant.c||"gasolina")===cb){const rod=km-ant.km;if(rod>20&&l>2){kml=rod/l;if(kml>=(E?4:6)&&kml<=(E?16:22)){const nv=+(kmlC()*.4+kml*.6).toFixed(1);if(E)cfg.kmlE=nv;else cfg.kml=nv}else kml=null}}
+  if(ant&&(ant.c||"gasolina")===cb){const rod=km-ant.km;if(rod>20&&l>2){kml=rod/l;if(kml>=(E?4:6)&&kml<=(E?16:22)){const ks=Object.keys(diario).filter(k=>new Date(k+"T12:00").getTime()>=ant.t-864e5&&(diario[k].km||0)>0),nv=+(kmlC()*.4+kml*fatorMed(ks)*.6).toFixed(1);if(E)cfg.kmlE=nv;else cfg.kml=nv}else kml=null}}
   if(E)cfg.precoE=+p.toFixed(2);else cfg.gas=+p.toFixed(2);L.push({t:Date.now(),c:cb,v,p,l:+l.toFixed(2),km:+km.toFixed(1),kml:kml?+kml.toFixed(1):null});sv(KEY+"-abast",L.slice(-60));sv(KEY+"-cfg",cfg);return{l,kml}}
 let abAb=false,diaAb=null;
 const ehE=()=>cfg.comb!=="gasolina",nomeC=()=>ehE()?"etanol":"gasolina",precoC=()=>ehE()?(cfg.precoE||4.31):(cfg.gas||6.37),kmlC=()=>ehE()?(cfg.kmlE||8.5):(cfg.kml||12);
@@ -302,7 +313,7 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
   const kmH=Math.max(kmDia&&kmDia.d===DAY()?kmDia.km||0:0,(diario[hojeK()]||{}).km||0);
   let pv=0,pn=0,pvM=0,pnM=0;const mesI=new Date();mesI.setDate(1);mesI.setHours(0,0,0,0);Object.values(base).forEach(b=>(b.peds||[]).forEach(p=>{if(new Date(p.t).toDateString()===DAY()){pv+=p.v;pn++}if(p.t>=mesI.getTime()){pvM+=p.v;pnM++}}));
   const L=Object.entries(diario).filter(([k])=>(Date.now()-new Date(k+"T12:00"))/864e5<30),mot={};L.forEach(([k,d])=>Object.entries(d.mot||{}).forEach(([m,v])=>mot[m]=(mot[m]||0)+v));
-  const kmM=L.reduce((a,[k,d])=>a+(d.km||0),0)+(L.some(([k])=>k===hojeK())?0:kmH),visM=L.reduce((a,[k,d])=>a+(d.vis||0),0),diasM=L.filter(([k,d])=>d.vis>0).length;
+  const kmM=L.reduce((a,[k,d])=>a+(d.km||0),0)+(L.some(([k])=>k===hojeK())?0:kmH),ltM=L.reduce((a,[k,d])=>a+(d.km||0)/kml*fatorAr(k),0)+(L.some(([k])=>k===hojeK())?0:kmH/kml*fatorAr(hojeK())),visM=L.reduce((a,[k,d])=>a+(d.vis||0),0),diasM=L.filter(([k,d])=>d.vis>0).length;
   const M=Object.entries(mot).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=M.length?M[0][1]:1;
   const cnt=s=>hj.filter(x=>x.h.s===s).length;
   const meta=+cfg.metaMes||0,dU=diasUteisRestantes(),faltaM=Math.max(0,meta-pvM),pctM=meta?Math.min(100,Math.round(pvM/meta*100)):0,db=diasBk();
@@ -322,10 +333,10 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
   const prox=`<div class="card"><div class="tag">Pra chamar agora</div>${chamar.map(({b,s})=>`<div class="row"><span class="dot ${s.c}"></span><div class="tx"><b>${esc(b.nome)}</b><span>${s.txt} · ${s.d?"há "+s.d+" dias":""}</span></div><button class="pri" data-zrec="${b.cod}">Chamar</button></div>`).join("")||`<div class="empty">Ninguém atrasado. Boa!</div>`}${chamar.length?`<button class="lk" data-gotab="cli">Ver todos os clientes</button>`:""}</div>`;
   return`<div class="hero"><small>${dataH.charAt(0).toUpperCase()+dataH.slice(1)}</small><h2>${sauda}, <span>${esc(vend())}</span></h2></div>${metaBox.replace('<div class="card"><div class="tag gd">Meta do mês</div>','<div class="metac"><div class="tag">Meta do mês</div>')}
   ${prox}${seqBox}
-  <p class="tag gd" style="margin-top:6px">Hoje</p><div class="tiles" style="margin:6px 0 14px"><div class="tile"><b>${hj.length}</b><small>visitas</small></div><div class="tile"><b>${cnt("pos")}</b><small>compraram</small></div><div class="tile"><b>${f1(kmH)} km</b><small>rodados</small></div><div class="tile"><b>${R$(kmH/kml*gas)}</b><small>${nomeC()} · ${f1(kmH/kml)} L</small></div></div>
+  <p class="tag gd" style="margin-top:6px">Hoje</p><div class="tiles" style="margin:6px 0 14px"><div class="tile"><b>${hj.length}</b><small>visitas</small></div><div class="tile"><b>${cnt("pos")}</b><small>compraram</small></div><div class="tile"><b>${f1(kmH)} km</b><small>rodados</small></div><div class="tile"><b>${R$(kmH/kml*fatorAr(hojeK())*gas)}</b><small>${nomeC()} · ${f1(kmH/kml*fatorAr(hojeK()))} L${clima[hojeK()]?" · "+clima[hojeK()].t+"°C":""}</small></div></div>
   ${pn?`<div class="card"><div class="tag">Pedidos falados hoje</div><div class="nm">${pn} · ${R$(pv)}</div></div>`:""}
   <div class="card"><div class="tag">Positivação do mês</div><div class="nm">${pos} de ${C.length} clientes · ${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt">Faltam ${C.length-pos} clientes comprarem este mês.</div></div>
-  <div class="card"><div class="tag">Últimos 30 dias</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${visM}</b><small>visitas em ${diasM} dias</small></div><div class="tile"><b>${diasM?f1(visM/diasM):"0"}</b><small>visitas por dia</small></div><div class="tile"><b>${Math.round(kmM)} km</b><small>rodados</small></div><div class="tile"><b>${kR(kmM/kml*gas)}</b><small>${nomeC()}</small></div></div>${pnM?`<p class="mt" style="margin:10px 0 0">Pedidos falados no mês: <b>${pnM}</b> · ${R$(pvM)}</p>`:""}</div>
+  <div class="card"><div class="tag">Últimos 30 dias</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${visM}</b><small>visitas em ${diasM} dias</small></div><div class="tile"><b>${diasM?f1(visM/diasM):"0"}</b><small>visitas por dia</small></div><div class="tile"><b>${Math.round(kmM)} km</b><small>rodados</small></div><div class="tile"><b>${kR(ltM*gas)}</b><small>${nomeC()}</small></div></div>${pnM?`<p class="mt" style="margin:10px 0 0">Pedidos falados no mês: <b>${pnM}</b> · ${R$(pvM)}</p>`:""}</div>
   ${(()=>{const A=ld(KEY+"-abast",[]),u=A[A.length-1],mesA=A.filter(x=>x.t>=mesI.getTime()),gM=mesA.reduce((a,x)=>a+x.v,0);
     return`<div class="card"><div class="tag gd">Combustível</div><div class="tiles" style="margin-top:8px"><div class="tile"><b>${f1(kml)} km/L</b><small>${A.some(x=>x.kml)?"medido nos seus abastecimentos":"média estimada · Celta 1.0"}</small></div><div class="tile"><b>${R$(gM)}</b><small>abastecido no mês</small></div></div>
     ${u?`<p class="mt" style="margin:8px 0 0">Último: ${new Date(u.t).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})} · ${R$(u.v)} · ${f1(u.l)} L a ${R$(u.p)}${u.kml?" · fez "+f1(u.kml)+" km/L":""}</p>`:""}
@@ -336,16 +347,16 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
     const L=Object.entries(D).filter(([k,d])=>d.vis||d.km).sort((a,b)=>b[0]<a[0]?-1:1).slice(0,21);const W=["dom","seg","ter","qua","qui","sex","sáb"];
     const pedDia=k=>{let v=0,n=0;Object.values(base).forEach(b=>(b.peds||[]).forEach(p=>{const d=new Date(p.t),kk=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(kk===k){v+=p.v;n++}}));return{v,n}};
     const hr=t=>t?new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"";
-    return`<div class="card"><div class="tag gd">Dia a dia</div>${L.length?L.map(([k,d])=>{const dt=new Date(k+"T12:00"),p=pedDia(k),gas=(d.km||0)/kml*gas0;const ab=diaAb===k;
+    return`<div class="card"><div class="tag gd">Dia a dia</div>${L.length?L.map(([k,d])=>{const dt=new Date(k+"T12:00"),p=pedDia(k),gas=(d.km||0)/kml*fatorAr(k)*gas0;const ab=diaAb===k;
       return`<button data-dia="${k}" style="display:flex;width:100%;justify-content:space-between;align-items:center;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;min-height:56px;background:none;text-align:left"><span><b style="display:block">${d.hoje?"Hoje":W[dt.getDay()]+" "+dt.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</b><span class="mt" style="font-weight:500">${d.vis||0} visitas · ${d.pos||0} compraram${p.n?" · "+R$(p.v):""}</span></span><span style="text-align:right"><b style="display:block">${f1(d.km||0)} km</b><span class="mt" style="font-weight:500">${R$(gas)}</span></span></button>
       ${ab?`<div style="padding:0 0 12px;font-size:14.5px"><div class="tiles"><div class="tile"><b>${d.nao||0}</b><small>não compraram</small></div><div class="tile"><b>${d.vol||0}</b><small>voltar depois</small></div></div>
         ${d.ini?`<p class="mt" style="margin:8px 0 0">Primeira visita ${hr(d.ini)} · última ${hr(d.fim)}${d.mins?" · "+d.mins+" min por cliente":""}</p>`:""}
         ${p.n?`<p class="mt" style="margin:4px 0 0">Pedidos: ${p.n} · ${R$(p.v)}</p>`:""}
         ${d.mot&&Object.keys(d.mot).length?`<p class="mt" style="margin:4px 0 0">Motivos: ${Object.entries(d.mot).map(([m,v])=>esc(m)+" ("+v+")").join(", ")}</p>`:""}
-        <p class="mt" style="margin:4px 0 0">Gasolina: ${f1((d.km||0)/kml)} L · ${R$(gas)}</p></div>`:""}`}).join(""):`<p class="mt">Os dias aparecem aqui conforme você usa o Apus.</p>`}</div>`})()}
+        <p class="mt" style="margin:4px 0 0">${ehE()?"Etanol":"Gasolina"}: ${f1((d.km||0)/kml*fatorAr(k))} L · ${R$(gas)}${clima[k]?" · "+clima[k].t+"°C":""}</p></div>`:""}`}).join(""):`<p class="mt">Os dias aparecem aqui conforme você usa o Apus.</p>`}</div>`})()}
   <div class="card"><div class="tag">Por que não compraram · 30 dias</div>${M.length?M.map(([m,v])=>`<div class="mot"><span>${esc(m)}</span><b>${v}</b></div><div class="bar" style="height:6px;margin:0 0 4px"><i style="width:${v/mx*100}%"></i></div>`).join(""):`<p class="mt">Quando você marcar Não comprou com o motivo, aparece aqui.</p>`}</div>
   <p class="mt" style="font-size:12.5px">Gasolina estimada: ${R$(gas)}/L e ${f1(kml)} km/L.</p>
-  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${cfg.ntOn?ntBox:""}${bkBox}<p class="vers">Após Venda · versão 15</p>`}
+  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${cfg.ntOn?ntBox:""}${bkBox}<p class="vers">Após Venda · versão 16</p>`}
 
 // ===== render =====
 function render(){const h=new Date().getHours();document.body.classList.toggle("noite",h>=19||h<6);
@@ -398,7 +409,7 @@ $("app").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.salvanov){cfg=ld(KEY+"-cfg",{});cfg.novid=$("novid").value.trim();sv(KEY+"-cfg",cfg);toast("Texto das ofertas salvo");return}
   if(d.mandanov){const t=$("novid").value.trim();if(!t)return toast("Escreva as ofertas primeiro");compartilha(t);return}
   if(d.resumo){const C2=carteira(),hj=Object.values(base).map(b=>histDe(b).filter(x=>new Date(x.t).toDateString()===DAY()&&VIS.includes(x.s)).pop()).filter(Boolean),kml=kmlC(),gas=precoC(),kmH=Math.max(kmDia&&kmDia.d===DAY()?kmDia.km||0:0,(diario[hojeK()]||{}).km||0);
-    compartilha(`Resumo do dia ${new Date().toLocaleDateString("pt-BR")}\nVisitas: ${hj.length} · Compraram: ${hj.filter(h=>h.s==="pos").length} · Fechados: ${hj.filter(h=>h.s==="fch").length}\nKm rodados: ${f1(kmH)} · ${ehE()?"Etanol":"Gasolina"}: ${R$(kmH/kml*gas)}\nPositivação do mês: ${C2.filter(b=>posMes[b.cod]).length} de ${C2.length}`);return}
+    compartilha(`Resumo do dia ${new Date().toLocaleDateString("pt-BR")}\nVisitas: ${hj.length} · Compraram: ${hj.filter(h=>h.s==="pos").length} · Fechados: ${hj.filter(h=>h.s==="fch").length}\nKm rodados: ${f1(kmH)} · ${ehE()?"Etanol":"Gasolina"}: ${R$(kmH/kml*fatorAr(hojeK())*gas)}\nPositivação do mês: ${C2.filter(b=>posMes[b.cod]).length} de ${C2.length}`);return}
 });
 // gêmeos: o que o Apus muda aparece aqui na hora
 addEventListener("storage",e=>{if(e.key&&e.key.startsWith(KEY)){carrega();render()}});
