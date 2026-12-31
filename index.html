@@ -140,6 +140,18 @@ const histDe=b=>(b.hist||[]).concat(ld(KEY+"-apos-log",[]).filter(x=>x.cod===b.c
 const VIS=["pos","nao","vis","sem","fch","vol","wpp"];
 const diasDe=u=>{const m=String(u||"").match(/(\d{2})\/(\d{2})\/(\d{2,4})/);if(!m)return null;const y=m[3].length===2?2000+ +m[3]:+m[3];return Math.max(0,Math.floor((Date.now()-new Date(y,m[2]-1,m[1]))/864e5))};
 const carteira=()=>Object.values(base).filter(b=>b.naBase!==false&&!b.prosp);
+const FQN={s:"semanal",q:"quinzenal",m:"mensal"};
+const fqAtual=b=>{const pe=ld(KEY+"-apos-fq",{});if(pe[b.cod])return pe[b.cod];if(b.fq&&FQN[b.fq])return b.fq;const m=b.m6;if(m!=null&&m!=="")return +m>=3?"s":+m>=2?"q":"m";if(b.abc==="A")return"s";if(b.abc==="C")return"m";return"q"};
+function ajustes(){const no=ld(KEY+"-apos-fqno",{}),ag=Date.now(),W=7*864e5,out=[];
+  for(const b of Object.values(base)){if(b.prosp||b.fechado||(no[b.cod]&&ag-no[b.cod]<30*864e5))continue;const H=b.hist||[];
+    const sem=d=>new Set(H.filter(h=>h.s==="pos"&&ag-h.t<d*W).map(h=>Math.floor(h.t/W))).size,vis=H.filter(h=>["pos","nao","vis"].includes(h.s)&&ag-h.t<8*W).length;
+    const f=fqAtual(b),s4=sem(4),s8=sem(8);let p=null,why="";
+    if(f!=="s"&&s4>=3){p="s";why=`comprou em ${s4} das últimas 4 semanas`}
+    else if(f==="m"&&s4>=2){p="q";why=`comprou em ${s4} das últimas 4 semanas`}
+    else if(f==="s"&&s4===0&&vis>=3){p="q";why="não compra há 4 semanas"}
+    else if(f==="q"&&s8===0&&vis>=3){p="m";why="não compra há 2 meses"}
+    if(p)out.push({b,f,p,why})}
+  return out.sort((a,c)=>(c.p==="s")-(a.p==="s"))}
 
 // ===== ofertas (imagens da semana) =====
 const odb=()=>new Promise((ok,no)=>{const q=indexedDB.open("apos-ofertas",1);q.onupgradeneeded=()=>q.result.createObjectStore("o");q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
@@ -339,7 +351,7 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
   const chamar=carteira().map(b=>({b,s:saude(b)})).filter(x=>x.s&&x.s.c!=="v").sort((a,b)=>b.s.peso-a.s.peso).slice(0,3);
   const prox=`<div class="card"><div class="tag">Pra chamar agora</div>${chamar.map(({b,s})=>`<div class="row"><span class="dot ${s.c}"></span><div class="tx"><b>${esc(b.nome)}</b><span>${s.txt} · ${s.d?"há "+s.d+" dias":""}</span></div><button class="pri" data-zrec="${b.cod}">Chamar</button></div>`).join("")||`<div class="empty">Ninguém atrasado. Boa!</div>`}${chamar.length?`<button class="lk" data-gotab="cli">Ver todos os clientes</button>`:""}</div>`;
   return`<div class="hero"><small>${dataH.charAt(0).toUpperCase()+dataH.slice(1)}</small><h2>${sauda}, <span>${esc(vend())}</span></h2></div>${metaBox.replace('<div class="card"><div class="tag gd">Meta do mês</div>','<div class="metac"><div class="tag">Meta do mês</div>')}
-  ${prox}${seqBox}
+  ${prox}${(()=>{const A=ajustes().slice(0,4);return A.length?`<div class="card"><div class="tag">Ajustes da rota</div>${A.map(x=>`<div class="row"><div class="tx"><b>${esc(x.b.nome)}</b><span>${x.why} · de ${FQN[x.f]} para <b>${FQN[x.p]}</b></span></div><button class="pri" data-fqsim="${x.b.cod}" data-fq="${x.p}">Sim</button><button class="lk" data-fqnao="${x.b.cod}">Não</button></div>`).join("")}</div>`:""})()}${seqBox}
   <p class="tag gd" style="margin-top:6px">Hoje</p><div class="tiles" style="margin:6px 0 14px"><div class="tile"><b>${hj.length}</b><small>visitas</small></div><div class="tile"><b>${cnt("pos")}</b><small>compraram</small></div><div class="tile"><b>${f1(kmH)} km</b><small>rodados</small></div><div class="tile"><b>${R$(kmH/kml*fatorAr(hojeK())*gas)}</b><small>${nomeC()} · ${f1(kmH/kml*fatorAr(hojeK()))} L${clima[hojeK()]?" · "+clima[hojeK()].t+"°C":""}</small></div></div>
   ${pn?`<div class="card"><div class="tag">Pedidos falados hoje</div><div class="nm">${pn} · ${R$(pv)}</div></div>`:""}
   <div class="card"><div class="tag">Positivação do mês</div><div class="nm">${pos} de ${C.length} clientes · ${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt">Faltam ${C.length-pos} clientes comprarem este mês.</div></div>
@@ -363,7 +375,7 @@ function vNum(){const C=carteira(),pos=C.filter(b=>posMes[b.cod]).length,pct=C.l
         <p class="mt" style="margin:4px 0 0">${ehE()?"Etanol":"Gasolina"}: ${f1((d.km||0)/kml*fatorAr(k))} L · ${R$(gas)}${clima[k]?" · "+clima[k].t+"°C":""}</p></div>`:""}`}).join(""):`<p class="mt">Os dias aparecem aqui conforme você usa o Apus.</p>`}</div>`})()}
   <div class="card"><div class="tag">Por que não compraram · 30 dias</div>${M.length?M.map(([m,v])=>`<div class="mot"><span>${esc(m)}</span><b>${v}</b></div><div class="bar" style="height:6px;margin:0 0 4px"><i style="width:${v/mx*100}%"></i></div>`).join(""):`<p class="mt">Quando você marcar Não comprou com o motivo, aparece aqui.</p>`}</div>
   <p class="mt" style="font-size:12.5px">Gasolina estimada: ${R$(gas)}/L e ${f1(kml)} km/L.</p>
-  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${cfg.ntOn?ntBox:""}${bkBox}<p class="vers">Após Venda · versão 17</p>`}
+  <button class="pri big" data-resumo="1">Mandar resumo do dia no WhatsApp</button><div style="height:12px"></div>${cfg.ntOn?ntBox:""}${bkBox}<p class="vers">Após Venda · versão 18</p>`}
 
 // ===== render =====
 function render(){const h=new Date().getHours();document.body.classList.toggle("noite",h>=19||h<6);
@@ -411,6 +423,8 @@ $("app").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
   if(d.nt){cfg=ld(KEY+"-cfg",{});if(d.nt==="1"){cfg.ntOn=true;sv(KEY+"-cfg",cfg);const tp=ntTopic();fetch("https://ntfy.sh/"+tp,{method:"POST",body:"Avisos do Apus e do Após ligados.",headers:{"Title":"Apos Venda"}}).catch(()=>{});agendaTudo();location.href="https://ntfy.sh/"+tp}else{cfg.ntOn=false;sv(KEY+"-cfg",cfg);render()}return}
   if(d.abast){abAb=true;render();setTimeout(()=>{const e=$("abV");if(e)e.focus()},50);return}
   if(d.cat){mandaCat(d.cat);return}
+  if(d.fqsim){const pe=ld(KEY+"-apos-fq",{});pe[d.fqsim]=d.fq;sv(KEY+"-apos-fq",pe);toast("Visita "+FQN[d.fq]+" · o Apus já vai usar");render();return}
+  if(d.fqnao){const no=ld(KEY+"-apos-fqno",{});no[d.fqnao]=Date.now();sv(KEY+"-apos-fqno",no);render();return}
   if(d.comb){cfg=ld(KEY+"-cfg",{});cfg.comb=d.comb;sv(KEY+"-cfg",cfg);render();return}
   if(d.abok){const n=x=>parseFloat(String(x||"").replace(/\./g,"").replace(",","."));const v=n($("abV").value),pr=n($("abP").value);if(!(v>0)||!(pr>0))return toast("Coloque quanto pagou");const r=registraAbast(v,pr);abAb=false;render();toast(`Salvo: ${f1(r.l)} L${r.kml?` · fez ${f1(r.kml)} km/L`:""}`);return}
   if(d.dia){diaAb=diaAb===d.dia?null:d.dia;render();return}
